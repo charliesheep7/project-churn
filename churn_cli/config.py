@@ -11,8 +11,8 @@ class ConfigSaveError(OSError):
 
 
 DEFAULT_PROVIDER = "gemini"
-SUPPORTED_PROVIDERS = ["gemini", "groq", "openai"]
-IMPLEMENTED_PROVIDERS = ["gemini", "groq", "openai"]
+SUPPORTED_PROVIDERS = ["gemini", "groq", "openai", "compatible"]
+IMPLEMENTED_PROVIDERS = ["gemini", "groq", "openai", "compatible"]
 
 DEFAULT_CONFIG = {
     "active_provider": DEFAULT_PROVIDER,
@@ -103,6 +103,8 @@ def get_api_key_with_source(
     env_key = os.getenv(f"{provider.upper()}_API_KEY")
     if env_key:
         return env_key, "environment"
+    if provider == "compatible":
+        return "", None
     cfg = load_config() if config is None else config
     key = cfg.get("providers", {}).get(provider, {}).get("api_key") or ""
     return key, "config" if key else None
