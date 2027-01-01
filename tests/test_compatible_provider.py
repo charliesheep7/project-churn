@@ -69,7 +69,7 @@ def test_error_does_not_echo_credentials_or_retry(compatible, monkeypatch, capsy
         assert result.exit_code == 0 and marker not in result.output
 
 
-@pytest.mark.parametrize("status, body", [(404, b"private"), (200, b"private"), (200, b'{"choices":[]}')])
+@pytest.mark.parametrize("status, body", [(404, b"private"), (200, b"private"), (200, bytes([255])), (200, b'{"choices":[]}')])
 def test_bad_response_is_not_a_document(compatible, capsys, status, body):
     with patch("http.client.HTTPConnection") as connect:
         response = connect.return_value.getresponse.return_value
@@ -81,3 +81,36 @@ def test_bad_response_is_not_a_document(compatible, capsys, status, body):
     output = capsys.readouterr().out
     assert "private" not in output
     assert ("404" if status == 404 else "message content") in output
+
+
+@pytest.mark.parametrize("raw_key, expected", [("  mock  ", "mock"), (" \t ", "")])
+def test_https_uses_trimmed_key_and_utf8(compatible, monkeypatch, raw_key, expected):
+    monkeypatch.setenv("CHURN_COMPATIBLE_BASE_URL", "https://chat.example.org:8443/team/v1/")
+    monkeypatch.setenv("COMPATIBLE_API_KEY", raw_key)
+    with patch("http.client.HTTPSConnection") as connect:
+        response = connect.return_value.getresponse.return_value
+        response.status = 200
+        response.read.return_value = '{"choices":[{"message":{"content":"Résumé 日本語"}}]}'.encode()
+        assert compatible.call_model("説明") == "Résumé 日本語"
+        connect.assert_called_once_with("chat.example.org", 8443, timeout=120)
+        request = connect.return_value.request
+        request.assert_called_once()
+        assert request.call_args.args == ("POST", "/team/v1/chat/completions")
+        assert json.loads(request.call_args.kwargs["body"])["messages"][0]["content"] == "説明"
+        headers = request.call_args.kwargs["headers"]
+        if expected:
+            assert headers["Authorization"] == f"Bearer {expected}"
+        else:
+            assert "Authorization" not in headers
+        connect.return_value.close.assert_called_once()
+    source = "environment" if expected else None
+    assert config.get_api_key_with_source("compatible") == (expected, source)
+
+
+def test_compatible_auth_status_aligns_with_other_providers(compatible):
+    result = CliRunner().invoke(cli, ["auth", "status"])
+    assert result.exit_code == 0
+    assert "compatible" not in config.load_config()["providers"]
+    lines = [line for line in result.output.splitlines() if line.startswith(("Compatible", "Gemini"))]
+    assert len(lines) == 2
+    assert lines[0].index(":") == lines[1].index(":")

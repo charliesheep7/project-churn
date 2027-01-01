@@ -285,7 +285,7 @@ def auth_status():
         key, source = cfgmod.get_api_key_with_source(p, config=cfg)
         source_marker = f" ({source})" if source else ""
         marker = " (active)" if p == active else ""
-        click.echo(f"{p.capitalize():<8} : {cfgmod.mask_key(key)}{source_marker}{marker}")
+        click.echo(f"{p.capitalize():<10} : {cfgmod.mask_key(key)}{source_marker}{marker}")
     click.echo(f"{'Github':<8} : {cfgmod.mask_key(cfg.get('github_token'))}")
     click.echo(f"Config   : {cfgmod.CONFIG_FILE}")
 

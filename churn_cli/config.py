@@ -16,7 +16,7 @@ IMPLEMENTED_PROVIDERS = ["gemini", "groq", "openai", "compatible"]
 
 DEFAULT_CONFIG = {
     "active_provider": DEFAULT_PROVIDER,
-    "providers": {p: {"api_key": None} for p in SUPPORTED_PROVIDERS},
+    "providers": {p: {"api_key": None} for p in SUPPORTED_PROVIDERS if p != "compatible"},
     "github_token": None,
     "theme": "dark",
     "telemetry": False,
@@ -101,10 +101,12 @@ def get_api_key_with_source(
     """Return the effective provider key and its source using the same precedence as generation."""
     provider = provider or get_active_provider()
     env_key = os.getenv(f"{provider.upper()}_API_KEY")
+    if provider == "compatible":
+        # Compatible endpoints use only the key explicitly set for this server.
+        env_key = (env_key or "").strip()
+        return (env_key, "environment") if env_key else ("", None)
     if env_key:
         return env_key, "environment"
-    if provider == "compatible":
-        return "", None
     cfg = load_config() if config is None else config
     key = cfg.get("providers", {}).get(provider, {}).get("api_key") or ""
     return key, "config" if key else None

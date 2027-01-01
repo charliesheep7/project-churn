@@ -6,6 +6,7 @@ import os
 from urllib.parse import urlsplit
 
 from .base import BaseProvider
+from .. import config as cfgmod
 
 
 class CompatibleProvider(BaseProvider):
@@ -38,7 +39,7 @@ class CompatibleProvider(BaseProvider):
 
         connection, path = client
         headers = {"Content-Type": "application/json"}
-        key = os.getenv("COMPATIBLE_API_KEY")
+        key = cfgmod.get_api_key("compatible")
         if key:
             headers["Authorization"] = f"Bearer {key}"
         payload = {"model": model, "messages": [{"role": "user", "content": prompt}]}
@@ -52,7 +53,7 @@ class CompatibleProvider(BaseProvider):
             text = data["choices"][0]["message"]["content"]
             if isinstance(text, str) and text.strip():
                 return text.strip()
-        except (OSError, http.client.HTTPException, UnicodeError):
+        except (OSError, http.client.HTTPException, UnicodeEncodeError):
             print("Could not complete the endpoint request. Check the server before retrying.")
             return None
         except (ValueError, KeyError, TypeError, IndexError):
